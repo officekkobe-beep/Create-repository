@@ -55,4 +55,13 @@ button {
   .table-cell {
     @apply border-t border-line px-4 py-3 text-sm;
   }
+
+  /* 件数が増える一覧は一定の高さで区切り、中をスクロールして見る（見出し行は固定）。 */
+  .table-scroll {
+    @apply max-h-[30rem] overflow-auto;
+  }
+
+  .table-scroll thead th {
+    @apply sticky top-0 z-10 bg-slate-50;
+  }
 }
