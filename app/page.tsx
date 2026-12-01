@@ -1209,6 +1209,7 @@ export default function Home() {
           <section className="space-y-6">
             <MonthHeader title="月次集計" description="仕訳作業と月次作業の集計を確認します。" month={month} setMonth={setMonth} action={<div className="flex flex-wrap gap-2"><button className="button-secondary" onClick={() => exportCsv(() => downloadMonthlyCsv(month, sortingSummary.rows, sortingSummary.clientRows))}>仕訳月次集計CSV出力</button><button className="button-primary" onClick={() => exportCsv(() => downloadMonthlyWorkSummaryCsv(month, monthlySummary.rows))}>月次作業集計CSV出力</button></div>} />
             <SummaryCards sortingSummary={sortingSummary} monthlySummary={monthlySummary} />
+            <ClientTotalTable rows={clientProfitability} />
             <SortingSummaryTable rows={sortingSummary.clientRows} />
             <MonthlySummaryTable rows={monthlySummary.rows} />
           </section>
@@ -1619,6 +1620,48 @@ function SummaryCards({ sortingSummary, monthlySummary }: { sortingSummary: Retu
   const sortingRevenue = sortingSummary.clientRows.reduce((sum, row) => sum + row.sortingRevenue, 0);
   const sortingCost = sortingSummary.clientRows.reduce((sum, row) => sum + row.sortingOutsourceCost, 0);
   return <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Stat label="仕訳売上" value={formatCurrency(sortingRevenue)} /><Stat label="仕訳外注費" value={formatCurrency(sortingCost)} /><Stat label="月次作業売上" value={formatCurrency(monthlySummary.totals.revenue)} /><Stat label="月次作業外注費" value={formatCurrency(monthlySummary.totals.outsourceCost)} /></div>;
+}
+
+// 顧問先ごとに仕訳作業と月次作業を合算した一覧（顧問先別請求・採算と同じ集計値）。
+function ClientTotalTable({ rows }: { rows: ReturnType<typeof buildClientProfitability> }) {
+  if (!rows.length) return <Empty text="顧問先別の集計がありません。" />;
+  const total = rows.reduce(
+    (sum, row) => ({
+      sortingRevenue: sum.sortingRevenue + row.sortingRevenue,
+      monthlyWorkRevenue: sum.monthlyWorkRevenue + row.monthlyWorkRevenue,
+      totalRevenue: sum.totalRevenue + row.totalRevenue,
+      totalOutsourceCost: sum.totalOutsourceCost + row.totalOutsourceCost,
+      grossProfit: sum.grossProfit + row.grossProfit
+    }),
+    { sortingRevenue: 0, monthlyWorkRevenue: 0, totalRevenue: 0, totalOutsourceCost: 0, grossProfit: 0 }
+  );
+  const lines = [
+    ...rows.map((row) => ({ ...row, key: row.clientId, label: row.clientName })),
+    { ...total, key: "total", label: "合計", grossProfitRate: total.totalRevenue ? (total.grossProfit / total.totalRevenue) * 100 : 0 }
+  ];
+  return (
+    <section className="panel overflow-hidden">
+      <PanelTitle title="顧問先別集計" description="仕訳作業と月次作業を顧問先ごとに合計します。" />
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[880px] border-collapse">
+          <thead className="table-head"><tr><th className="px-4 py-3">顧問先</th><th className="px-4 py-3 text-right">仕訳売上</th><th className="px-4 py-3 text-right">月次作業売上</th><th className="px-4 py-3 text-right">売上合計</th><th className="px-4 py-3 text-right">外注費</th><th className="px-4 py-3 text-right">粗利</th><th className="px-4 py-3 text-right">粗利率</th></tr></thead>
+          <tbody>
+            {lines.map((row) => (
+              <tr key={row.key} className={row.key === "total" ? "bg-slate-50 font-bold" : ""}>
+                <td className="table-cell font-semibold">{row.label}</td>
+                <td className="table-cell text-right">{formatCurrency(row.sortingRevenue)}</td>
+                <td className="table-cell text-right">{formatCurrency(row.monthlyWorkRevenue)}</td>
+                <td className="table-cell text-right font-bold">{formatCurrency(row.totalRevenue)}</td>
+                <td className="table-cell text-right">{formatCurrency(row.totalOutsourceCost)}</td>
+                <td className="table-cell text-right font-bold text-brand">{formatCurrency(row.grossProfit)}</td>
+                <td className="table-cell text-right">{formatPercent(row.grossProfitRate)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }
 
 function SortingSummaryTable({ rows }: { rows: ReturnType<typeof buildMonthlySummary>["clientRows"] }) {
