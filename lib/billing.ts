@@ -81,10 +81,17 @@ export function effectiveBillingPrice(report: Pick<MonthlyWorkReport, "workTypeI
   return { unitPrice: standard.amount, unitQuantity: workType.unit === "count" ? 1 : DEFAULT_TIME_UNIT_MINUTES, source: "standard" };
 }
 
-// 金額 = 数量 ÷ 単価の単位 × 単価。円未満は既存の計算と同じく四捨五入（Math.round）。
-// 整数のまま掛けてから割ることで小数の誤差を避ける。
+// 10分より長い時間単価（15分・30分・1時間）は、作業1件ごとに単位未満を切り上げる。
+// 件数単価（単位1）と従来の10分単価は対象外。
+export function roundsUpBillingUnit(unitQuantity: number) {
+  return unitQuantity > DEFAULT_TIME_UNIT_MINUTES;
+}
+
+// 切り上げ対象: 切り上げた単位数 × 単価。
+// それ以外: 数量 ÷ 単価の単位 × 単価（円未満は四捨五入。整数のまま掛けてから割ることで小数の誤差を避ける）。
 export function billingAmount(quantity: number, unitQuantity: number, unitPrice: number) {
   if (unitQuantity <= 0) return 0;
+  if (roundsUpBillingUnit(unitQuantity)) return Math.ceil(quantity / unitQuantity) * unitPrice;
   return Math.round((quantity * unitPrice) / unitQuantity);
 }
 

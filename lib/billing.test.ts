@@ -72,11 +72,14 @@ function data(overrides: Partial<AppData> = {}): AppData {
   };
 }
 
-describe("AI Council #176 のテーブルテスト（端数は既存と同じ四捨五入）", () => {
+describe("AI Council #176 のテーブルテスト（30分単価は作業1件ごとに切り上げ）", () => {
   it.each([
-    [20, 3333],
-    [45, 7500],
+    [20, 5000],
+    [30, 5000],
+    [31, 10000],
+    [45, 10000],
     [60, 10000],
+    [72, 15000],
     [0, 0]
   ])("5,000円／30分で%i分 → %i円", (minutes, expected) => {
     expect(billingAmount(minutes, 30, 5000)).toBe(expected);
@@ -90,8 +93,14 @@ describe("AI Council #176 のテーブルテスト（端数は既存と同じ四
     expect(billingAmount(count, 1, 30000)).toBe(expected);
   });
 
-  it("10分は1,667円（四捨五入。切捨てなら1,666円）", () => {
-    expect(billingAmount(10, 30, 5000)).toBe(1667);
+  it("15分・1時間の単価も切り上げ", () => {
+    expect(billingAmount(16, 15, 2500)).toBe(5000);
+    expect(billingAmount(61, 60, 10000)).toBe(20000);
+  });
+
+  it("従来の10分単価は切り上げず、四捨五入のまま", () => {
+    expect(billingAmount(25, 10, 500)).toBe(1250);
+    expect(billingAmount(1, 10, 333)).toBe(33);
   });
 });
 
@@ -213,12 +222,20 @@ describe("集計への反映", () => {
       [
         ["client", 25000, "1件あたり"],
         ["override", 20000, "1件あたり"],
-        ["standard", 7500, "30分あたり"]
+        ["standard", 10000, "30分あたり"]
       ].sort()
     );
-    expect(summary.totals.revenue).toBe(52500);
+    expect(summary.totals.revenue).toBe(55000);
     const profitability = buildClientProfitability(d, "2026-11").find((row) => row.clientId === "c1");
-    expect(profitability?.monthlyWorkRevenue).toBe(52500);
+    expect(profitability?.monthlyWorkRevenue).toBe(55000);
+  });
+
+  it("切り上げは合計時間ではなく作業1件ごと（15分×2回は2回分）", () => {
+    const thirty = { workTypeId: "meeting", workMinutes: 15, billedUnitPrice: 5000, billedUnitQuantity: 30, billedPriceSource: "standard" as const };
+    const d = data({ monthlyWorkReports: [report({ id: "a", ...thirty }), report({ id: "b", ...thirty })] });
+    const summary = buildMonthlyWorkSummary(d, "2026-11");
+    expect(summary.rows).toHaveLength(1);
+    expect(summary.rows[0]).toMatchObject({ workMinutes: 30, revenue: 10000 });
   });
 
   it("外注費は売上単価の単位（30分）に関係なく、従来どおり10分単位で計算する", () => {

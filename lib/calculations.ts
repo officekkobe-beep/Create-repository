@@ -14,7 +14,7 @@ import type {
   WorkerOutsourceSummaryRow,
   WorkType
 } from "./types";
-import { billingAmount, billingUnitLabel, effectiveBillingPrice } from "./billing";
+import { billingAmount, billingUnitLabel, effectiveBillingPrice, roundsUpBillingUnit } from "./billing";
 
 export const FREE_MANUAL_ALLOWANCE = 30;
 
@@ -334,7 +334,12 @@ export function buildMonthlyWorkSummary(data: AppData, month: string) {
     row.workMinutes += report.workMinutes;
     const quantity = workType.unit === "count" ? row.documentCount : row.workMinutes;
     const isLegacyFormula = billing.source === "standard" && billing.unitQuantity === legacyUnitQuantity;
-    row.revenue = isLegacyFormula ? amountByUnit(quantity, billing.unitQuantity, billing.unitPrice) : billingAmount(quantity, billing.unitQuantity, billing.unitPrice);
+    if (workType.unit === "time" && roundsUpBillingUnit(billing.unitQuantity)) {
+      // 切り上げは作業1件ごとに行うため、合計時間からではなく日報ごとの金額を積み上げる。
+      row.revenue += billingAmount(report.workMinutes, billing.unitQuantity, billing.unitPrice);
+    } else {
+      row.revenue = isLegacyFormula ? amountByUnit(quantity, billing.unitQuantity, billing.unitPrice) : billingAmount(quantity, billing.unitQuantity, billing.unitPrice);
+    }
     row.cost = costByUnit(quantity, legacyUnitQuantity, price.costAmount);
     // 外注費は担当者ごとに単価が異なりうるため、集計後の合計数量からまとめて計算せず、
     // 明細（レポート）単位で適用単価を解決してから積み上げる。

@@ -79,6 +79,7 @@ import {
   ALLOWED_TIME_UNIT_MINUTES,
   billingSourceLabel,
   billingUnitLabel,
+  roundsUpBillingUnit,
   effectiveBillingPrice,
   findClientBillingPrice,
   planMonthlyBilling,
@@ -579,7 +580,8 @@ export default function Home() {
 
   function billingPriceText(workType: WorkType | undefined, billing: ResolvedBillingPrice | null) {
     if (!workType || !billing) return "未設定";
-    return `${billingUnitLabel(workType.unit, billing.unitQuantity)}${formatNumber(billing.unitPrice)}円（${billingSourceLabel(billing.source)}）`;
+    const roundUpNote = workType.unit === "time" && roundsUpBillingUnit(billing.unitQuantity) ? "・端数切り上げ" : "";
+    return `${billingUnitLabel(workType.unit, billing.unitQuantity)}${formatNumber(billing.unitPrice)}円（${billingSourceLabel(billing.source)}${roundUpNote}）`;
   }
 
   function monthlyPreviewRows() {
@@ -1976,7 +1978,7 @@ function WorkTypeSettings({ data, submit, deactivate, deleteItem }: { data: AppD
               <select className="field max-w-[160px]" value={standardBillingUnitQuantity(form)} onChange={(event) => setForm({ ...form, billingUnitMinutes: Number(event.target.value) === 10 ? null : Number(event.target.value) })}>
                 {ALLOWED_TIME_UNIT_MINUTES.map((minutes) => <option key={minutes} value={minutes}>{billingUnitLabel("time", minutes)}</option>)}
               </select>
-              <span className="text-xs font-normal text-slate-500">例：打合せ立ち会い 5,000円／30分。外注単価は従来どおり10分あたりです。保存済みの日報の金額は変わりません。</span>
+              <span className="text-xs font-normal text-slate-500">例：打合せ立ち会い 5,000円／30分。15分・30分・1時間の単価は、作業1件ごとに端数を切り上げます（1時間12分は3回分）。外注単価は従来どおり10分あたりです。保存済みの日報の金額は変わりません。</span>
             </label>
           ) : null}
         </form>
